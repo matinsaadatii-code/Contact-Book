@@ -7,7 +7,7 @@ class ContactBase(BaseModel):
     phone: str = Field(min_length=1, max_length=20)
     email: EmailStr | None = Field(max_length=255, default=None)
     address: str | None = Field(max_length=200, default=None)
-    notes: str | None = Field(default=None)
+    note: str | None = Field(default=None)
 
 
 class ContactCreate(ContactBase):
@@ -25,4 +25,4 @@ class ContactUpdate(ContactBase):
     phone: str | None = Field(min_length=1, max_length=20, default=None)
     email: EmailStr | None = Field(max_length=255, default=None)
     address: str | None = Field(max_length=200, default=None)
-    notes: str | None = Field(default=None)
+    note: str | None = Field(default=None)
