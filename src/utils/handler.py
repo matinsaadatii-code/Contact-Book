@@ -3,18 +3,19 @@ from pydantic import ValidationError
 from src.utils.helper import helper_ask_id, helper_format_contact, helper_read_optional, helper_normalize_phone, helper_looks_like_phone
 from src.schemas import ContactCreate, ContactUpdate
 from src.service import service_get_contacts, service_update_contact, service_search_contacts, service_list_contacts, service_delete_contact, service_create_contact
-from src.exceptions import ContactNotFoundException
+from src.exceptions import ContactNotFoundException, ContactAlreadyExistsException
+
 
 def handle_create():
     while True: 
         while True:
             try:
-                name = input('Enter the Contact name: ')  
+                name = input('Enter the Contact Name: ')  
 
                 if name == '':
                     raise ValueError
             except ValueError:
-                print('Please enter a value for name.')
+                print('Please enter a value for Name.')
 
                 continue
 
@@ -55,10 +56,12 @@ def handle_create():
 
             continue  
 
+        create_result = service_create_contact(cc)
 
-        result = service_create_contact(cc)
-
-        print(helper_format_contact('Created', result))
+        if create_result is not None:
+            print(helper_format_contact('Created', create_result))
+        else:
+            raise ContactAlreadyExistsException('A contact with this phone number already exists.')
 
         quit = input('You want to quit? (yes/no) ').strip().lower()
 
@@ -66,6 +69,7 @@ def handle_create():
             break
         elif quit == 'no':
             continue
+
 
 def handle_update():
     while True:
@@ -105,9 +109,12 @@ def handle_update():
 
                 continue  
 
-            result = service_update_contact(item_id, cu)
+            update_result = service_update_contact(item_id, cu)
 
-            print(helper_format_contact('Updated', result))
+            if update_result is not None:
+                print(helper_format_contact('Updated', update_result))
+            else:
+                raise ContactNotFoundException('Contact not found.')
         else:
             raise ValueError('There is nothing to change.')
 
@@ -123,10 +130,10 @@ def handle_delete():
     while True:
         item_id = helper_ask_id()
 
-        result = service_delete_contact(item_id)
+        delete_result = service_delete_contact(item_id)
 
-        if result is not None:
-            print(helper_format_contact('Deleted', result))
+        if delete_result is not None:
+            print(helper_format_contact('Deleted', delete_result))
         else:
             raise ContactNotFoundException('No Contacts found. ')
 
@@ -142,10 +149,10 @@ def handle_get():
     while True:
         item_id = helper_ask_id()
 
-        result = service_get_contacts(item_id)
+        get_result = service_get_contacts(item_id)
 
-        if result is not None:
-            print(helper_format_contact('Found', result))
+        if get_result is not None:
+            print(helper_format_contact('Found', get_result))
         else:
             raise ContactNotFoundException('No Contacts found. ')
 
@@ -159,10 +166,10 @@ def handle_get():
 
 def handle_list():
     while True: 
-        result = service_list_contacts()
+        list_result = service_list_contacts()
 
-        if result != []: 
-            for r in result:
+        if list_result != []: 
+            for r in list_result:
                 print(helper_format_contact('Listed', r))
         else:
             raise ContactNotFoundException('No Contacts found. ')
@@ -179,10 +186,10 @@ def handle_search():
     while True: 
         text = input('Enter your search term: ')
 
-        result = service_search_contacts(text)
+        search_result = service_search_contacts(text)
 
-        if result != []:
-            for r in result:
+        if search_result != []:
+            for r in search_result:
                 print(helper_format_contact('Found', r))
         else:
             raise ContactNotFoundException('No Contacts found. ')

@@ -18,6 +18,9 @@ def service_create_contact(contact: ContactCreate):
                 # raise ContactAlreadyExistsException('A Contact already exists with this phone number.')
                 return None
 
+        # phone = helper_encrypt_password(contact.phone)
+        # contact.phone = phone
+
         create_result = repo_create_contact(session, contact)
         result_read = ContactRead.model_validate(create_result, from_attributes=True)
 

@@ -2,6 +2,7 @@ import psycopg
 from psycopg.rows import dict_row
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
+from contextlib import contextmanager
 
 from src.config import settings
 
@@ -14,6 +15,7 @@ Base = declarative_base()
 connection = None
 
 
+@contextmanager
 def get_db():
     Base.metadata.create_all(bind=engine)
     db = session()
@@ -34,4 +36,4 @@ connection = psycopg.connect(
     row_factory=dict_row
 )
 
-print(engine)
+# print(engine)

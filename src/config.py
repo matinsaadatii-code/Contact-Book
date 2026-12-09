@@ -22,7 +22,8 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        return (f'postgresql://{settings.db_username}:{settings.db_password}@{settings.db_ip}:{settings.db_port}/{settings.db_name}')
+        return (f'postgresql+psycopg2://{self.db_username}:{self.db_password.get_secret_value()}'
+        f'@{self.db_ip}:{self.db_port}/{self.db_name}')
 
 
 settings = Settings()
