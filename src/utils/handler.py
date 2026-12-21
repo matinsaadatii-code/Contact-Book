@@ -1,38 +1,33 @@
+from getpass import getpass
+
 from pydantic import ValidationError
 
-from src.utils.helper import helper_ask_id, helper_format_contact, helper_read_optional, helper_normalize_phone, helper_looks_like_phone
-from src.schemas import ContactCreate, ContactUpdate
-from src.service import service_get_contacts, service_update_contact, service_search_contacts, service_list_contacts, service_delete_contact, service_create_contact
-from src.exceptions import ContactNotFoundException, ContactAlreadyExistsException
+from src.utils.helper import helper_ask_id, helper_format_contact, helper_format_user, helper_read_optional, helper_normalize_phone, helper_looks_like_phone, helper_ask_quit, helper_print_validation_error
+from src.schemas import ContactCreate, ContactUpdate, UserCreate
+from src.service import service_get_contacts, service_update_contact, service_search_contacts, service_list_contacts, service_delete_contact, service_create_contact, service_login_user, service_register_user, service_update_user, service_delete_user
+from src.exceptions import ContactNotFoundException, ContactAlreadyExistsException, InvalidCredentialsException, UserAlreadyExistsException
 
 
-def handle_create():
-    while True: 
+# Contacts
+def handle_create_contact(user_id: int):
+    while True:
         while True:
-            try:
-                name = input('Enter the Contact Name: ')  
+            name = input('Enter the Contact Name: ').strip()
 
-                if name == '':
-                    raise ValueError
-            except ValueError:
+            if name == '':
                 print('Please enter a value for Name.')
-
                 continue
 
             break
 
-        while True: 
-            try:
-                phone = input('Enter the Contact phone: ')
+        while True:
+            phone = input('Enter the Contact phone: ')
 
-                if (phone == '') or (not helper_looks_like_phone(phone)):
-                    raise ValueError
-            except ValueError:
+            if (phone == '') or (not helper_looks_like_phone(phone)):
                 print('Please enter a value for phone.')
                 continue
 
-            normal_phone = helper_normalize_phone(phone)
-            phone = normal_phone
+            phone = helper_normalize_phone(phone)
 
             break
 
@@ -47,44 +42,33 @@ def handle_create():
         try:
             cc = ContactCreate(**raw)
         except ValidationError as e:
-            print('Validation Error:')
-
-            for error in e.errors():
-                print(f"  - {error['loc'][0]}: {error['msg']}")
-
-            print()
-
-            continue  
-
-        create_result = service_create_contact(cc)
-
-        if create_result is not None:
-            print(helper_format_contact('Created', create_result))
-        else:
-            raise ContactAlreadyExistsException('A contact with this phone number already exists.')
-
-        quit = input('You want to quit? (yes/no) ').strip().lower()
-
-        if quit == 'yes':
-            break
-        elif quit == 'no':
+            helper_print_validation_error(e)
             continue
 
+        try:
+            create_result = service_create_contact(cc, user_id=user_id)
+        except ContactAlreadyExistsException as e:
+            print(e)
+            continue
 
-def handle_update():
+        print(helper_format_contact('Created', create_result))
+
+        if helper_ask_quit:
+            break
+
+
+def handle_update_contact(user_id: int):
     while True:
-        item_id = helper_ask_id()
+        item_id = helper_ask_id(user_id)
 
         phone = helper_read_optional('Enter the Contact Phone (Enter for skip): ')
 
         if phone is not None:
             if not helper_looks_like_phone(phone):
                 print('Please enter a value for phone.')
-
                 continue
 
-            normal_phone = helper_normalize_phone(phone)
-            phone = normal_phone
+            phone = helper_normalize_phone(phone)
 
         raw = {
             'name': helper_read_optional('Enter the Contact Name (Enter for skip): '),
@@ -96,107 +80,212 @@ def handle_update():
 
         changes = {k: v for k, v in raw.items() if v is not None}
 
-        if changes != {}:
-            try:
-                cu = ContactUpdate(**changes)
-            except ValidationError as e:
-                print('Validation Error:')
+        if not changes:
+            print('There is nothing to change.')
+            continue
 
-                for error in e.errors():
-                    print(f"  - {error['loc'][0]}: {error['msg']}")
+        try:
+            cu = ContactUpdate(**changes)
+        except ValidationError as e:
+            helper_print_validation_error(e)
+            continue
 
-                print()
+        try:
+            update_result = service_update_contact(item_id, cu, user_id=user_id)
+        except (ContactNotFoundException, ContactAlreadyExistsException) as e:
+            print(e)
+            continue
 
-                continue  
+        print(helper_format_contact('Updated', update_result))
 
-            update_result = service_update_contact(item_id, cu)
-
-            if update_result is not None:
-                print(helper_format_contact('Updated', update_result))
-            else:
-                raise ContactNotFoundException('Contact not found.')
-        else:
-            raise ValueError('There is nothing to change.')
-
-        quit = input('You want to quit? (yes/no) ').strip().lower()
-
-        if quit == 'yes':
+        if helper_ask_quit:
             break
-        elif quit == 'no':
-            continue 
 
 
-def handle_delete():
+def handle_delete_contact(user_id: int):
     while True:
-        item_id = helper_ask_id()
+        item_id = helper_ask_id(user_id)
 
-        delete_result = service_delete_contact(item_id)
-
-        if delete_result is not None:
-            print(helper_format_contact('Deleted', delete_result))
-        else:
-            raise ContactNotFoundException('No Contacts found. ')
-
-        quit = input('You want to quit? (yes/no) ').strip().lower()
-
-        if quit == 'yes':
-            break
-        elif quit == 'no':
+        try:
+            delete_result = service_delete_contact(item_id, user_id=user_id)
+        except ContactNotFoundException as e:
+            print(e)
             continue
 
+        print(helper_format_contact('Deleted', delete_result))
 
-def handle_get():
+        if helper_ask_quit:
+            break
+
+
+def handle_get_contact(user_id: int):
     while True:
-        item_id = helper_ask_id()
+        item_id = helper_ask_id(user_id)
 
-        get_result = service_get_contacts(item_id)
-
-        if get_result is not None:
-            print(helper_format_contact('Found', get_result))
-        else:
-            raise ContactNotFoundException('No Contacts found. ')
-
-        quit = input('You want to quit? (yes/no) ').strip().lower()
-
-        if quit == 'yes':
-            break
-        elif quit == 'no':
+        try:
+            get_result = service_get_contacts(item_id, user_id=user_id)
+        except ContactNotFoundException as e:
+            print(e)
             continue
 
+        print(helper_format_contact('Found', get_result))
 
-def handle_list():
-    while True: 
-        list_result = service_list_contacts()
-
-        if list_result != []: 
-            for r in list_result:
-                print(helper_format_contact('Listed', r))
-        else:
-            raise ContactNotFoundException('No Contacts found. ')
-
-        quit = input('You want to quit? (yes/no) ').strip().lower()
-
-        if quit == 'yes':
+        if helper_ask_quit:
             break
-        elif quit == 'no':
-            continue
 
 
-def handle_search():
-    while True: 
+def handle_list_contact(user_id: int):
+    try:
+        list_result = service_list_contacts(user_id=user_id)
+    except ContactNotFoundException as e:
+        print(e)
+        return
+
+    for r in list_result:
+        print(helper_format_contact('Listed', r))
+
+
+def handle_search_contact(user_id: int):
+    while True:
         text = input('Enter your search term: ')
 
-        search_result = service_search_contacts(text)
-
-        if search_result != []:
-            for r in search_result:
-                print(helper_format_contact('Found', r))
-        else:
-            raise ContactNotFoundException('No Contacts found. ')
-
-        quit = input('You want to quit? (yes/no) ').strip().lower()
-
-        if quit == 'yes':
-            break
-        elif quit == 'no':
+        try:
+            search_result = service_search_contacts(text, user_id=user_id)
+        except ValueError as e:
+            print(e)
             continue
+        except ContactNotFoundException as e:
+            print(e)
+            search_result = []
+
+        for r in search_result:
+            print(helper_format_contact('Found', r))
+
+        if helper_ask_quit:
+            break
+
+
+# Users
+# Test_User 
+# Test_user#123
+def handle_create_user():
+    while True:
+        username = input('Enter your username: ').strip()
+
+        if username == '':
+            print('Please enter a value for username.')
+            continue
+
+        password = getpass('Enter the password: ')
+
+        if password == '':
+            print('Please enter a value for password.')
+            continue
+
+        try:
+            uc = UserCreate(username=username, password=password)
+        except ValidationError as e:
+            helper_print_validation_error(e)
+            continue
+
+        try:
+            register_result = service_register_user(**uc.model_dump())
+        except UserAlreadyExistsException as e:
+            print(e)
+            continue
+
+        print(helper_format_user('Created', register_result))
+
+        try:
+            login_result = service_login_user(username, password)
+        except InvalidCredentialsException as e:
+            print(e)
+
+            if input('Try again? (yes/no) ').strip().lower() != 'yes':
+                return None
+
+            continue
+
+        print(f'Welcome, {login_result.username}!')
+
+        return login_result
+
+def handle_login_user():
+    while True:
+        username = input('Enter your username: ').strip()
+
+        if username == '':
+            print('Please enter a value for username.')
+            continue
+
+        password = getpass('Enter the password: ')
+
+        if password == '':
+            print('Please enter a value for password.')
+            continue
+
+        try:
+            login_result = service_login_user(username, password)
+        except InvalidCredentialsException as e:
+            print(e)
+
+            if input('Try again? (yes/no) ').strip().lower() != 'yes':
+                return None
+
+            continue
+
+        print(f'Welcome, {login_result.username}!')
+
+        return login_result
+
+
+def handle_update_user(user_id: int):
+    while True: 
+        print('Leave a field empty to keep it unchanged.')
+
+        new_username = helper_read_optional('New username (Enter for skip): ')
+        new_password = getpass('New password (Enter for skip): ') or None
+
+        if new_username is None and new_password is None:
+            print('There is nothing to change.')
+            return
+
+        if new_password is not None:
+            if getpass('Repeat the new password: ') != new_password:
+                print('Passwords do not match.')
+                return
+
+        current_password = getpass('Enter your current password: ')
+
+        try:
+            result_update = service_update_user(user_id, current_password, username=new_username, new_password=new_password)
+        except ValidationError as e:
+            helper_print_validation_error(e)
+            return
+        except (InvalidCredentialsException, UserAlreadyExistsException) as e:
+            print(e)
+            return
+
+        print(helper_format_user('Updated', result_update))
+
+        if helper_ask_quit:
+            break
+
+def handle_delete_user(user_id: int) -> bool:
+    """Returns True if the account was deleted."""
+    print('WARNING: this deletes your account and ALL your contacts permanently.')
+
+    if input('Type DELETE to continue: ').strip() != 'DELETE':
+        print('Cancelled.')
+        return False
+
+    password = getpass('Enter your password: ')
+
+    try:
+        result = service_delete_user(user_id, password)
+    except InvalidCredentialsException as e:
+        print(e)
+        return False
+
+    print(f'Account "{result.username}" has been deleted.')
+    return True

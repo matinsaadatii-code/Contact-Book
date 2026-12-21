@@ -1,5 +1,4 @@
-import hashlib
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, ForeignKey
 from sqlalchemy.sql.sqltypes import TIMESTAMP
 from sqlalchemy.sql.expression import text
 from sqlalchemy.sql import func
@@ -7,6 +6,7 @@ from sqlalchemy.orm import validates
 
 from src.database import Base
 from src.encryption import EncryptedString
+from src.utils.security import security_hash_phone
 
 
 class ContactModel(Base):
@@ -16,8 +16,8 @@ class ContactModel(Base):
 
     name = Column(String(100), nullable=False)
 
-    phone = Column(String(20), primary_key=False, nullable=False, index=True)
-    phone_hash = Column(String(64), unique=True, nullable=True, index=True)
+    phone = Column(EncryptedString(255), primary_key=False, nullable=False)
+    phone_hash = Column(String(64), nullable=False, index=True)
 
     email = Column(EncryptedString(255), primary_key=False, nullable=True)
 
@@ -28,12 +28,28 @@ class ContactModel(Base):
     created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
     updated_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'), onupdate=func.now())
 
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+
     @validates('phone')
-    def update_phone_hash(self, key, phone):
-        """Automatically update phone_hash when phone_number changes."""
+    def update_phone_hash(self, _key, phone):
+        """Automatically update phone_hash when phone changes."""
+
         if phone:
-            self.phone_hash = hashlib.sha256(phone.encode()).hexdigest()
+            self.phone_hash = security_hash_phone(phone)
+
         return phone
     
     def __repr__(self):
         return f"<Contact(id={self.id}, name='{self.name}', phone='{self.phone}')>"
+
+
+class UserModel(Base):
+    __tablename__ = 'users'
+
+    id = Column(Integer, primary_key=True, nullable=False)
+    username = Column(String(50), nullable=False, unique=True)
+    password_hash = Column(String(255), nullable=False)
+    created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
+
+    def __repr__(self):
+        return f"<User(id={self.id}, username='{self.username}')>"

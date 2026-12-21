@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     db_ip: str
     db_port: int
     db_name: str
+    phone_hmac_key: SecretStr
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,

@@ -3,18 +3,21 @@
 import os
 from cryptography.fernet import Fernet
 from sqlalchemy import TypeDecorator, String
+from pathlib import Path
+
+
+KEY_FILE = Path(__file__).resolve().parent.parent / "secret.key"
 
 
 def _get_cipher():
     """Get or create the Fernet cipher for encryption/decryption."""
-    key_file = "secret.key"
     
-    if os.path.exists(key_file):
-        with open(key_file, "rb") as f:
+    if os.path.exists(KEY_FILE):
+        with open(KEY_FILE, "rb") as f:
             key = f.read()
     else:
         key = Fernet.generate_key()
-        with open(key_file, "wb") as f:
+        with open(KEY_FILE, "wb") as f:
             f.write(key)
     
     return Fernet(key)

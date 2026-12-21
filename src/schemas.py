@@ -1,5 +1,7 @@
+import re
 from pydantic import BaseModel, Field, EmailStr, ConfigDict
 from datetime import datetime
+from pydantic import field_validator
 
 
 class ContactBase(BaseModel):
@@ -28,3 +30,61 @@ class ContactUpdate(BaseModel):
     email: EmailStr | None = Field(max_length=255, default=None)
     address: str | None = Field(max_length=500, default=None)
     note: str | None = Field(max_length=1000, default=None)
+
+
+class UserBase(BaseModel):
+    username: str = Field(min_length=3, max_length=50)
+
+
+class UserCreate(UserBase):
+    password: str = Field(min_length=10, max_length=128)
+
+    @field_validator('username')
+    @classmethod
+    def validate_username(cls, v):
+        v = v
+        if not re.fullmatch(r'[a-zA-Z0-9_]+', v):
+            raise ValueError('Username must contain only letters, numbers, and underscores.')
+        return v
+
+    @field_validator('password')
+    @classmethod
+    def validate_password(cls, v):
+        if ' ' in v:
+            raise ValueError('Password must not contain spaces.') 
+        if not re.fullmatch(r'(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).+', v):
+            raise ValueError('Password must also contain at least one symbol.')
+        return v
+
+
+class UserRead(UserBase):
+    id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserUpdate(BaseModel):
+    username: str | None = Field(default=None, min_length=3, max_length=50)
+    password: str | None = Field(default=None, min_length=10, max_length=128)
+
+    @field_validator('username')
+    @classmethod
+    def validate_username(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if not re.fullmatch(r'[a-zA-Z0-9_]+', v):
+            raise ValueError('Username must contain only letters, numbers, and underscores.')
+        return v
+
+    @field_validator('password')
+    @classmethod
+    def validate_password(cls, v):
+        if v is None:
+            return v
+        if ' ' in v:
+            raise ValueError('Password must not contain spaces.')
+        if not re.fullmatch(r'(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).+', v):
+            raise ValueError('Password must contain at least one letter, one number, and one symbol.')
+        return v
