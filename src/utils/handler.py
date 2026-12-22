@@ -53,7 +53,7 @@ def handle_create_contact(user_id: int):
 
         print(helper_format_contact('Created', create_result))
 
-        if helper_ask_quit:
+        if helper_ask_quit():
             break
 
 
@@ -98,7 +98,7 @@ def handle_update_contact(user_id: int):
 
         print(helper_format_contact('Updated', update_result))
 
-        if helper_ask_quit:
+        if helper_ask_quit():
             break
 
 
@@ -114,7 +114,7 @@ def handle_delete_contact(user_id: int):
 
         print(helper_format_contact('Deleted', delete_result))
 
-        if helper_ask_quit:
+        if helper_ask_quit():
             break
 
 
@@ -130,7 +130,7 @@ def handle_get_contact(user_id: int):
 
         print(helper_format_contact('Found', get_result))
 
-        if helper_ask_quit:
+        if helper_ask_quit():
             break
 
 
@@ -161,7 +161,7 @@ def handle_search_contact(user_id: int):
         for r in search_result:
             print(helper_format_contact('Found', r))
 
-        if helper_ask_quit:
+        if helper_ask_quit():
             break
 
 
@@ -268,7 +268,7 @@ def handle_update_user(user_id: int):
 
         print(helper_format_user('Updated', result_update))
 
-        if helper_ask_quit:
+        if helper_ask_quit():
             break
 
 def handle_delete_user(user_id: int) -> bool:

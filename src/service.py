@@ -150,10 +150,10 @@ def service_login_user(username: str, password: str):
         get_result = repo_get_user_username(session, username)
 
         if get_result is None:
-            raise InvalidCredentialsException('Invalid credentials: invalid password or Username. ')
+            raise InvalidCredentialsException('Invalid credentials: invalid password or username. ')
         else:
             if not security_verify_password(password, get_result.password_hash):
-                raise InvalidCredentialsException('Invalid credentials: invalid password. ')
+                raise InvalidCredentialsException('Invalid credentials: invalid password or username. ')
             
             result_read = UserRead.model_validate(get_result, from_attributes=True)
 
