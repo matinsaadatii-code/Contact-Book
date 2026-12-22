@@ -1,4 +1,4 @@
-from src.utils.handler import handle_create_contact, handle_update_contact, handle_delete_contact, handle_get_contact, handle_list_contact, handle_search_contact, handle_create_user, handle_delete_user, handle_update_user, handle_login_user
+from src.ui.handler import handle_create_contact, handle_update_contact, handle_delete_contact, handle_get_contact, handle_list_contact, handle_search_contact, handle_create_user, handle_delete_user, handle_update_user, handle_login_user
 
 
 if __name__ == "__main__":

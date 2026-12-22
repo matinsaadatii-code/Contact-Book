@@ -4,9 +4,9 @@ from sqlalchemy.sql.expression import text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import validates    
 
-from src.database import Base
-from src.encryption import EncryptedString
-from src.utils.security import security_hash_phone
+from src.db.database import Base
+from src.core.encryption import EncryptedString
+from src.core.security import security_hash_phone
 
 
 class ContactModel(Base):

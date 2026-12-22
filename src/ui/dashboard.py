@@ -6,8 +6,7 @@ import sys
 from pathlib import Path
 
 
-_here = Path(__file__).resolve().parent
-_root = _here.parent if _here.name == "src" else _here
+_root = Path(__file__).resolve().parents[2] 
 if str(_root) not in sys.path:
     sys.path.insert(0, str(_root))
 
@@ -30,7 +29,7 @@ from src.service import (
     service_update_user,
     service_delete_user,
 )
-from src.exceptions import (
+from src.core.exceptions import (
     ContactNotFoundException,
     ContactAlreadyExistsException,
     UserAlreadyExistsException,

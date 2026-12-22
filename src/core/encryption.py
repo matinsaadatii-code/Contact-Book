@@ -6,7 +6,7 @@ from sqlalchemy import TypeDecorator, String
 from pathlib import Path
 
 
-KEY_FILE = Path(__file__).resolve().parent.parent / "secret.key"
+KEY_FILE = Path(__file__).resolve().parent.parent.parent / "secret.key"
 
 
 def _get_cipher():

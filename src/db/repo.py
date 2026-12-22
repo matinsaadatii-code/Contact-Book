@@ -2,9 +2,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from src.schemas import ContactCreate, ContactUpdate
-from src.models import ContactModel, UserModel
+from src.db.models import ContactModel, UserModel
 from src.utils.helper import helper_normalize_phone, helper_looks_like_phone
-from src.utils.security import security_hash_phone
+from src.core.security import security_hash_phone
 
 
 # Contacts

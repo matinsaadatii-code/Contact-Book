@@ -1,9 +1,9 @@
-from src.repo import repo_create_contact, repo_delete_contact, repo_get_contact_by_id, repo_list_all_contact, repo_search_by_field, repo_update_contact, repo_get_by_phone, repo_create_user, repo_get_user_username, repo_get_user_by_id, repo_update_user, repo_delete_user
-from src.database import get_db
+from src.db.repo import repo_create_contact, repo_delete_contact, repo_get_contact_by_id, repo_list_all_contact, repo_search_by_field, repo_update_contact, repo_get_by_phone, repo_create_user, repo_get_user_username, repo_get_user_by_id, repo_update_user, repo_delete_user
+from src.db.database import get_db
 from src.schemas import ContactCreate, ContactRead, ContactUpdate, UserCreate, UserRead, UserUpdate
 from src.utils.helper import helper_normalize_phone, helper_looks_like_phone
-from src.exceptions import ContactAlreadyExistsException, ContactNotFoundException, UserAlreadyExistsException, InvalidCredentialsException
-from src.utils.security import security_hash_password, security_verify_password
+from src.core.exceptions import ContactAlreadyExistsException, ContactNotFoundException, UserAlreadyExistsException, InvalidCredentialsException
+from src.core.security import security_hash_password, security_verify_password
 
 
 # Contacts

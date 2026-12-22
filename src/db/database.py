@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 from contextlib import contextmanager
 
-from src.config import settings
+from src.core.config import settings
 
 
 SQLALCHEMY_DATABASE_URL = settings.database_url

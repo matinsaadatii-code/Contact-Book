@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from src.utils.helper import helper_ask_id, helper_format_contact, helper_format_user, helper_read_optional, helper_normalize_phone, helper_looks_like_phone, helper_ask_quit, helper_print_validation_error
 from src.schemas import ContactCreate, ContactUpdate, UserCreate
 from src.service import service_get_contacts, service_update_contact, service_search_contacts, service_list_contacts, service_delete_contact, service_create_contact, service_login_user, service_register_user, service_update_user, service_delete_user
-from src.exceptions import ContactNotFoundException, ContactAlreadyExistsException, InvalidCredentialsException, UserAlreadyExistsException
+from src.core.exceptions import ContactNotFoundException, ContactAlreadyExistsException, InvalidCredentialsException, UserAlreadyExistsException
 
 
 # Contacts
