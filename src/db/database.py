@@ -1,5 +1,3 @@
-# import psycopg
-# from psycopg.rows import dict_row
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 from contextlib import contextmanager
@@ -26,14 +24,5 @@ def get_db():
         db.close()
         # Base.metadata.drop_all(bind=engine)
 
-
-# connection = psycopg.connect(
-#     host=f'{settings.db_ip}', 
-#     port=f'{settings.db_port}', 
-#     dbname=f'{settings.db_name}', 
-#     user=f'{settings.db_username}', 
-#     password=f'{settings.db_password.get_secret_value()}', 
-#     row_factory=dict_row
-# )
 
 # print(engine)

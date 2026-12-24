@@ -1,8 +1,9 @@
+import datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from src.schemas import ContactCreate, ContactUpdate
-from src.db.models import ContactModel, UserModel
+from src.db.models import ContactModel, UserModel, SessionModel
 from src.utils.helper import helper_normalize_phone, helper_looks_like_phone
 from src.core.security import security_hash_phone
 
@@ -103,6 +104,7 @@ def repo_get_user_by_id(session: Session, user_id: int):
     else:
         return None
 
+
 def repo_create_user(session: Session, username: str, password_hash: str):
     new_user = UserModel(username=username, password_hash=password_hash)
 
@@ -144,5 +146,45 @@ def repo_get_user_username(session: Session, username: str):
 
     if requested_user:
         return requested_user
+    else:
+        return None
+
+
+# Sessions
+def repo_get_session_by_token_hash(session: Session, token_hash: str):
+    requested_session = (session.query(SessionModel).filter(SessionModel.token_hash == token_hash).first())
+
+    if requested_session:
+        return requested_session
+    else:
+        return None
+
+
+def repo_create_session(session: Session, user_id: int, token_hash: str, expires_at: datetime):
+    new_session = SessionModel(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
+
+    session.add(new_session)
+    session.flush()
+    session.refresh(new_session)
+
+    return new_session
+
+
+def repo_delete_session(session: Session, token_hash: str):
+    deleted_session = repo_get_session_by_token_hash(session, token_hash)
+
+    if deleted_session is not None:
+        session.delete(deleted_session)
+        session.flush()
+        return deleted_session
+    else:
+        return None
+
+
+def repo_delete_user_sessions(session: Session, user_id: int):
+    deleted_sessions = session.query(SessionModel).filter(SessionModel.user_id == user_id).delete()
+
+    if deleted_sessions:
+        return deleted_sessions
     else:
         return None

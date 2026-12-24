@@ -47,9 +47,25 @@ class UserModel(Base):
     __tablename__ = 'users'
 
     id = Column(Integer, primary_key=True, nullable=False)
+
     username = Column(String(50), nullable=False, unique=True)
+
     password_hash = Column(String(255), nullable=False)
+
     created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
 
     def __repr__(self):
         return f"<User(id={self.id}, username='{self.username}')>"
+
+
+class SessionModel(Base):
+    __tablename__ = 'sessions'
+
+    id = Column(Integer, primary_key=True, nullable=False)
+
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+
+    token_hash = Column(String(255), nullable=False, unique=True)
+
+    created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
+    expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
