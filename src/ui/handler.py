@@ -3,7 +3,7 @@ from pydantic import ValidationError
 from src.utils.helper import helper_ask_id, helper_format_contact, helper_format_user, helper_read_optional, helper_normalize_phone, helper_looks_like_phone, helper_ask_quit, helper_print_validation_error, helper_ask_user
 from src.schemas import ContactCreate, ContactUpdate, UserCreate
 from src.service import service_get_contacts, service_update_contact, service_search_contacts, service_list_contacts, service_delete_contact, service_create_contact, service_login_user, service_register_user, service_update_user, service_delete_user
-from src.core.exceptions import ContactNotFoundException, ContactAlreadyExistsException, InvalidCredentialsException, UserAlreadyExistsException
+from src.core.exceptions import ContactNotFoundException, ContactAlreadyExistsException, InvalidCredentialsException, UserAlreadyExistsException, TooManyLoginAttemptsException
 
 
 # Contacts
@@ -194,6 +194,10 @@ def handle_create_user():
 
         try:
             login_result = service_login_user(username, password)
+        except TooManyLoginAttemptsException as e:
+            print(e)
+            
+            return None
         except InvalidCredentialsException as e:
             print(e)
 
@@ -222,13 +226,17 @@ def handle_login_user():
 
         try:
             login_result = service_login_user(username, password)
+        except TooManyLoginAttemptsException as e:
+            print(e)
+
+            return None
         except InvalidCredentialsException as e:
             print(e)
 
             if helper_ask_user('Try again? (yes/no) ', False).strip().lower() != 'yes':
                 return None
 
-            continue
+            continue            
 
         print(f'Welcome, {login_result.username}!')
 
@@ -257,9 +265,9 @@ def handle_update_user(user_id: int):
     except ValidationError as e:
         helper_print_validation_error(e)
         return
-    except (InvalidCredentialsException, UserAlreadyExistsException, ValueError) as e:
+    except (InvalidCredentialsException, UserAlreadyExistsException, TooManyLoginAttemptsException, ValueError) as e:
         print(e)
-        return
+        return None
 
     print(helper_format_user('Updated', result_update))
 
@@ -278,7 +286,7 @@ def handle_delete_user(user_id: int) -> bool:
 
     try:
         result = service_delete_user(user_id, password)
-    except InvalidCredentialsException as e:
+    except (InvalidCredentialsException, TooManyLoginAttemptsException) as e:
         print(e)
         return False
 

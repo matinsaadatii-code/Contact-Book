@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from src.schemas import ContactCreate, ContactUpdate
-from src.db.models import ContactModel, UserModel, SessionModel
+from src.db.models import ContactModel, UserModel, SessionModel, LoginAttemptModel
 from src.utils.helper import helper_normalize_phone, helper_looks_like_phone
 from src.core.security import security_hash_phone
 
@@ -186,5 +186,36 @@ def repo_delete_user_sessions(session: Session, user_id: int):
 
     if deleted_sessions:
         return deleted_sessions
+    else:
+        return None
+
+
+# Login attempts
+def repo_get_login_by_username(session: Session, username: str):
+    requested_login = session.query(LoginAttemptModel).filter(LoginAttemptModel.username == username).first()
+
+    if requested_login:
+        return requested_login
+    else:
+        return None
+
+
+def repo_create_login(session: Session, username: str):
+    new_login = LoginAttemptModel(username=username)
+
+    session.add(new_login)
+    session.flush()
+    session.refresh(new_login)
+
+    return new_login
+
+
+def repo_delete_login(session: Session, username: str):
+    deleted_login = repo_get_login_by_username(session, username)
+
+    if deleted_login:
+        session.delete(deleted_login)
+        session.flush()
+        return deleted_login
     else:
         return None

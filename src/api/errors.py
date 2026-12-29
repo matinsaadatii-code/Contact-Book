@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
-from src.core.exceptions import InvalidCredentialsException, UserAlreadyExistsException, ContactNotFoundException, ContactAlreadyExistsException
+from src.core.exceptions import InvalidCredentialsException, UserAlreadyExistsException, ContactNotFoundException, ContactAlreadyExistsException, TooManyLoginAttemptsException
 
 def register_exception_handlers(app: FastAPI):
     @app.exception_handler(InvalidCredentialsException)
@@ -40,6 +40,13 @@ def register_exception_handlers(app: FastAPI):
 
     @app.exception_handler(RateLimitExceeded)
     async def contact_rate_limit_exception_handler(request: Request, exc: RateLimitExceeded):
+        return JSONResponse(
+            status_code=429,
+            content={'detail': str(exc)},
+        )
+
+    @app.exception_handler(TooManyLoginAttemptsException)
+    async def contact_too_many_login_exception_handler(request: Request, exc: TooManyLoginAttemptsException):
         return JSONResponse(
             status_code=429,
             content={'detail': str(exc)},

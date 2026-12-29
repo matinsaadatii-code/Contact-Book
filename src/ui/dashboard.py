@@ -1,12 +1,13 @@
 """
 Contact Book - Streamlit Dashboard
-اجرا (از ریشه‌ی پروژه):  python -m streamlit run src/dashboard.py
+اجرا (از ریشه‌ی پروژه):  python -m streamlit run src/ui/dashboard.py
 """
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
-_root = Path(__file__).resolve().parents[2] 
+_root = Path(__file__).resolve().parents[2]  # src/ui/dashboard.py -> ریشه‌ی پروژه
 if str(_root) not in sys.path:
     sys.path.insert(0, str(_root))
 
@@ -14,6 +15,7 @@ if str(_root) not in sys.path:
 import pandas as pd
 import streamlit as st
 from pydantic import ValidationError
+from streamlit_cookies_controller import CookieController
 
 from src.utils.helper import helper_normalize_phone, helper_looks_like_phone
 from src.schemas import ContactCreate, ContactUpdate
@@ -28,12 +30,16 @@ from src.service import (
     service_login_user,
     service_update_user,
     service_delete_user,
+    service_create_session,
+    service_get_user_by_token,
+    service_logout_user,
 )
 from src.core.exceptions import (
     ContactNotFoundException,
     ContactAlreadyExistsException,
     UserAlreadyExistsException,
     InvalidCredentialsException,
+    TooManyLoginAttemptsException,
 )
 
 
@@ -55,6 +61,10 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+COOKIE_NAME = "contact_book_token"
+SESSION_DAYS = 7  # هم‌اندازه‌ی اعتبار session در service
 
 
 FIELDS = ["id", "name", "phone", "email", "address", "note"]
@@ -135,9 +145,70 @@ def load_contacts() -> list:
         return []
 
 
-def logout():
+# ---------------------------------------------------------------- session
+def start_session(user):
+    """session جدید می‌سازد و درخواست ذخیره‌ی cookie را ثبت می‌کند."""
+    token = service_create_session(user.id)
+    st.session_state["user"] = user
+    st.session_state["token"] = token
+    st.session_state["cookie_action"] = ("set", token, datetime.now() + timedelta(days=SESSION_DAYS))
+
+
+def clear_session():
     st.session_state.pop("user", None)
+    st.session_state.pop("token", None)
     st.session_state.pop("flash", None)
+    st.session_state["cookie_action"] = ("remove", None, None)
+
+
+def logout():
+    token = st.session_state.get("token")
+    if token:
+        service_logout_user(token)
+    clear_session()
+
+
+def sync_cookie():
+    """
+    آخرین درخواست cookie را اجرا می‌کند. عمداً از session_state حذف نمی‌شود
+    تا st.rerun() نتواند آن را قبل از رسیدن به مرورگر از بین ببرد.
+    """
+    action = st.session_state.get("cookie_action")
+    if action is None:
+        return
+
+    kind, token, expires = action
+    controller = CookieController()
+
+    # کتابخانه بعد از ارسال دستور به مرورگر کش خودش را به‌روز می‌کند و
+    # اگر کش هنوز خالی باشد خطا می‌دهد؛ دستور تا آن لحظه ارسال شده است.
+    try:
+        if kind == "set":
+            controller.set(COOKIE_NAME, token, expires=expires, max_age=SESSION_DAYS * 24 * 60 * 60)
+        else:
+            controller.remove(COOKIE_NAME)
+    except (KeyError, AttributeError, TypeError):
+        pass
+
+
+def restore_session():
+    """ورود از روی cookie، و خارج کردن کاربری که session او دیگر معتبر نیست."""
+    token = st.session_state.get("token")
+
+    # بعد از خروج، st.context.cookies هنوز مقدار قدیمی را دارد
+    if token is None and "cookie_action" not in st.session_state:
+        token = st.context.cookies.get(COOKIE_NAME)
+
+    if not token:
+        return
+
+    try:
+        user = service_get_user_by_token(token)
+    except InvalidCredentialsException:
+        clear_session()
+    else:
+        st.session_state["user"] = user
+        st.session_state["token"] = token
 
 
 # ------------------------------------------------------------- auth pages
@@ -159,10 +230,10 @@ def page_auth():
             else:
                 try:
                     user = service_login_user(username.strip(), password)
-                except InvalidCredentialsException as e:
+                except (InvalidCredentialsException, TooManyLoginAttemptsException) as e:
                     st.error(str(e))
                 else:
-                    st.session_state["user"] = user
+                    start_session(user)
                     st.rerun()
 
     with tab_register:
@@ -189,10 +260,10 @@ def page_auth():
                     show_validation_error(e)
                 except UserAlreadyExistsException as e:
                     st.error(str(e))
-                except InvalidCredentialsException as e:
+                except (InvalidCredentialsException, TooManyLoginAttemptsException) as e:
                     st.error(str(e))
                 else:
-                    st.session_state["user"] = user
+                    start_session(user)
                     flash("success", f"خوش آمدید، {user.username}! 🎉")
                     st.rerun()
 
@@ -430,12 +501,15 @@ def page_account():
                     )
                 except ValidationError as e:
                     show_validation_error(e)
-                except (InvalidCredentialsException, UserAlreadyExistsException) as e:
+                except (InvalidCredentialsException, UserAlreadyExistsException, TooManyLoginAttemptsException) as e:
                     st.error(str(e))
                 except ValueError as e:
                     st.warning(str(e))
                 else:
-                    st.session_state["user"] = updated
+                    if new_password is not None:
+                        start_session(updated)  # تغییر رمز همه‌ی sessionها را حذف می‌کند
+                    else:
+                        st.session_state["user"] = updated
                     flash("success", "حساب با موفقیت ویرایش شد ✅")
                     st.rerun()
 
@@ -454,10 +528,10 @@ def page_account():
             else:
                 try:
                     service_delete_user(user.id, password)
-                except InvalidCredentialsException as e:
+                except (InvalidCredentialsException, TooManyLoginAttemptsException) as e:
                     st.error(str(e))
                 else:
-                    logout()
+                    clear_session()
                     flash("success", "حساب شما حذف شد.")
                     st.rerun()
 
@@ -471,6 +545,9 @@ PAGES = {
     "🔍 جستجو": page_search,
     "👤 حساب کاربری": page_account,
 }
+
+restore_session()
+sync_cookie()
 
 if current_user() is None:
     page_auth()

@@ -25,4 +25,4 @@ def get_db():
         # Base.metadata.drop_all(bind=engine)
 
 
-# print(engine)
+# print(engine, get_db())

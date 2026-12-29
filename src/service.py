@@ -1,11 +1,48 @@
 from datetime import timezone, timedelta, datetime
 
-from src.db.repo import repo_create_contact, repo_delete_contact, repo_delete_session, repo_delete_user_sessions, repo_get_contact_by_id, repo_list_all_contact, repo_search_by_field, repo_update_contact, repo_get_by_phone, repo_create_user, repo_get_user_username, repo_get_user_by_id, repo_update_user, repo_delete_user, repo_create_session, repo_get_session_by_token_hash
+from src.db.repo import repo_create_contact, repo_delete_contact, repo_delete_session, repo_delete_user_sessions, repo_get_contact_by_id, repo_list_all_contact, repo_search_by_field, repo_update_contact, repo_get_by_phone, repo_create_user, repo_get_user_username, repo_get_user_by_id, repo_update_user, repo_delete_user, repo_create_session, repo_get_session_by_token_hash, repo_get_login_by_username, repo_delete_login, repo_create_login
 from src.db.database import get_db
 from src.schemas import ContactCreate, ContactRead, ContactUpdate, UserCreate, UserRead, UserUpdate
 from src.utils.helper import helper_normalize_phone, helper_looks_like_phone
-from src.core.exceptions import ContactAlreadyExistsException, ContactNotFoundException, UserAlreadyExistsException, InvalidCredentialsException
+from src.core.exceptions import ContactAlreadyExistsException, ContactNotFoundException, UserAlreadyExistsException, InvalidCredentialsException, TooManyLoginAttemptsException
 from src.core.security import security_hash_password, security_verify_password, security_create_token, security_hash_token
+
+
+MAX_LOGIN_ATTEMPTS = 5
+LOCK_MINUTES = 5
+
+
+def _check_login_lock(session, username: str):
+    login = repo_get_login_by_username(session, username)
+
+    if login is None or login.locked_until is None:
+        return
+
+    if login.locked_until > datetime.now(timezone.utc):
+        raise TooManyLoginAttemptsException('Too many failed attempts. Try again in a few minutes.')
+
+    login.failed_count = 0
+    login.locked_until = None
+
+
+def _record_failed_attempt(session, username: str):
+    login = repo_get_login_by_username(session, username)
+
+    if login is None:
+        login = repo_create_login(session, username)
+
+    login.failed_count += 1
+
+    if login.failed_count >= MAX_LOGIN_ATTEMPTS:
+        login.locked_until = datetime.now(timezone.utc) + timedelta(minutes=LOCK_MINUTES)
+
+    session.commit()
+
+
+def _clear_attempts(session, username: str):
+    if repo_get_login_by_username(session, username) is not None:
+        repo_delete_login(session, username)
+        session.commit()
 
 
 # Contacts
@@ -166,16 +203,21 @@ def service_register_user(username: str, password: str):
 
 
 def service_login_user(username: str, password: str):
-    with get_db() as session:
-        get_result = repo_get_user_username(session, username)
+    invalid_message = 'Invalid username or password.'
 
-        if get_result is None:
-            raise InvalidCredentialsException('Invalid credentials: invalid password or username. ')
-        else:
-            if not security_verify_password(password, get_result.password_hash):
-                raise InvalidCredentialsException('Invalid credentials: invalid password or username. ')
-            
-            result_read = UserRead.model_validate(get_result, from_attributes=True)
+    if len(username) > 50:
+        raise InvalidCredentialsException(invalid_message)
+
+    with get_db() as session:
+        _check_login_lock(session, username)
+        user = repo_get_user_username(session, username)
+
+        if user is None or not security_verify_password(password, user.password_hash):
+            _record_failed_attempt(session, username)
+            raise InvalidCredentialsException(invalid_message)
+
+        result_read = UserRead.model_validate(user, from_attributes=True)
+        _clear_attempts(session, username)
 
     return result_read
 
@@ -187,14 +229,21 @@ def service_update_user(user_id: int, current_password: str, username: str | Non
     if (not isinstance(user_id, int)) or (not user_id):
         raise ValueError('Enter a valid number. ')
 
-    changes_in = UserUpdate(username=username, password=new_password)  
+    changes_in = UserUpdate(username=username, password=new_password)
 
     with get_db() as session:
         user = repo_get_user_by_id(session, user_id)
 
-        if user is None or not security_verify_password(current_password, user.password_hash):
+        if user is None:
             raise InvalidCredentialsException('Invalid password.')
 
+        _check_login_lock(session, user.username)
+
+        if not security_verify_password(current_password, user.password_hash):
+            _record_failed_attempt(session, user.username)
+            raise InvalidCredentialsException('Invalid password.')
+
+        _clear_attempts(session, user.username)
         changes = {}
 
         if changes_in.username is not None and changes_in.username != user.username:
@@ -205,7 +254,7 @@ def service_update_user(user_id: int, current_password: str, username: str | Non
 
         if changes_in.password is not None:
             changes['password_hash'] = security_hash_password(changes_in.password)
-            _ = repo_delete_user_sessions(session, user_id)
+            repo_delete_user_sessions(session, user_id)
 
         if not changes:
             raise ValueError('There is nothing to change.')
@@ -218,16 +267,20 @@ def service_update_user(user_id: int, current_password: str, username: str | Non
 
 
 def service_delete_user(user_id: int, password: str):
-    if (not isinstance(user_id, int)) or (not user_id):
-        raise ValueError('Enter a valid number. ')
-
     with get_db() as session:
-        user_delete = repo_get_user_by_id(session, user_id)
+        user = repo_get_user_by_id(session, user_id)
 
-        if user_delete is None or not security_verify_password(password, user_delete.password_hash):
+        if user is None:
             raise InvalidCredentialsException('Invalid password.')
 
-        result = UserRead.model_validate(user_delete, from_attributes=True)
+        _check_login_lock(session, user.username)
+
+        if not security_verify_password(password, user.password_hash):
+            _record_failed_attempt(session, user.username)
+            raise InvalidCredentialsException('Invalid password.')
+
+        _clear_attempts(session, user.username)
+        result = UserRead.model_validate(user, from_attributes=True)
 
         repo_delete_user(session, user_id)
         session.commit()

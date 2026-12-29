@@ -69,3 +69,15 @@ class SessionModel(Base):
 
     created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
     expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
+
+
+class LoginAttemptModel(Base):
+    __tablename__ = 'login_attempts'
+
+    id = Column(Integer, primary_key=True, nullable=False)
+
+    username = Column(String(50), nullable=False, unique=True)
+
+    failed_count = Column(Integer, nullable=False, server_default=text('0'))
+
+    locked_until = Column(TIMESTAMP(timezone=True), nullable=True)
