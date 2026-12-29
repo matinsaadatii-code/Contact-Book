@@ -6,6 +6,7 @@ from pydantic import field_validator
 from src.utils.helper import helper_normalize_phone, helper_looks_like_phone
 
 
+# Contact 
 class ContactBase(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     phone: str = Field(min_length=1, max_length=20)
@@ -79,6 +80,7 @@ class ContactUpdate(BaseModel):
         return v.strip()
 
 
+# User
 class UserBase(BaseModel):
     username: str = Field(min_length=3, max_length=50)
 
@@ -144,3 +146,17 @@ class UserUpdate(BaseModel):
             raise ValueError('Password must contain at least one letter, one number, and one symbol.')
 
         return v.strip()
+
+
+class UserUpdateRequest(UserUpdate):
+    current_password: str = Field(min_length=10, max_length=128)
+
+
+class UserDeleteRequest(BaseModel):
+    password: str = Field(min_length=10, max_length=128)
+
+
+# Toekn
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = Field(default='Bearer')

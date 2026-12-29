@@ -1,7 +1,5 @@
 import regex as re
 from pydantic import ValidationError
-# from sqlalchemy import false
-# from sqlalchemy import exc
 
 
 PHONE_PATTERN = r"[\d+\-\s()]+"
