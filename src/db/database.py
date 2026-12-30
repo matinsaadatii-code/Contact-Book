@@ -15,7 +15,7 @@ connection = None
 
 @contextmanager
 def get_db():
-    Base.metadata.create_all(bind=engine)
+    # Base.metadata.create_all(bind=engine)
     db = session()
 
     try:
