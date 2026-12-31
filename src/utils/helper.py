@@ -23,14 +23,6 @@ def helper_looks_like_phone(text: str) -> bool:
     return re.fullmatch(PHONE_PATTERN, text) is not None
 
 
-# Format the output
-def helper_format_contact(text, data):
-    return f'Your Contact has {text}! Info: Name: {data.name} - Phone: {data.phone} - Email: {data.email if data.email else 'Not set'} - Address: {data.address if data.address else 'Not set'} - Note: {data.note if data.note else 'Not set'}'
-
-def helper_format_user(text, data):
-    return f'Your User has {text}! Info: Name: {data.username}'
-
-
 # Grab the input from user
 def helper_ask_user(prompt: str, secret: bool = False):
     from src.core.exceptions import GoBackException
